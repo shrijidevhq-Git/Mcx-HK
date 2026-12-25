@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="description" content="Live gold and silver bullion dashboard tracking real-time XAU/USD, XAG/USD, USD/INR spot rates, indicative MCX futures, and coin prices with customizable margins and GST." />
+  <meta name="theme-color" content="#b88c32" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23b88c32'/%3E%3Cpath d='M10 10h12l4 5-10 11L6 15l4-5z' fill='%23fff6db'/%3E%3C/svg%3E" />
+  <title>Live Bullion Rates — Gold &amp; Silver Dashboard</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Great+Vibes&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="viewport-bg">
+    <div class="app-shell" id="app-shell">
+      <!-- Slide-out Menu & Rate Settings Drawer -->
+      <div class="drawer-backdrop" id="drawer-backdrop" aria-hidden="true"></div>
+      <aside class="side-drawer" id="side-drawer" aria-label="Menu and Rate Settings" aria-hidden="true">
+        <div class="drawer-header">
+          <div>
+            <h2 class="drawer-title">Rate Settings</h2>
+            <p class="drawer-subtitle">Customize margins, duty &amp; feed</p>
+          </div>
+          <button type="button" class="icon-btn" id="close-drawer-btn" aria-label="Close menu">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+          </button>
+        </div>
+
+        <div class="drawer-body">
+          <div class="feed-status-card">
+            <div class="feed-status-row">
+              <span class="status-dot" id="drawer-status-dot"></span>
+              <span id="drawer-status-text">Connecting to live feed...</span>
+            </div>
+            <p class="feed-meta" id="drawer-last-updated">Last updated: —</p>
+            <button type="button" class="gold-action-btn" id="manual-refresh-btn">Refresh Rates Now</button>
+          </div>
+
+          <form id="settings-form" class="settings-form">
+            <label class="field-group">
+              <span>Jeweller Brand Name</span>
+              <input type="text" id="setting-brand-name" value="RADHIKA" maxlength="20" />
+            </label>
+            <label class="field-group">
+              <span>Brand Subtitle</span>
+              <input type="text" id="setting-brand-sub" value="JEWELLERS" maxlength="22" />
+            </label>
+            <label class="field-group">
+              <span>Auto-Refresh Interval</span>
+              <select id="setting-interval">
+                <option value="5000">Every 5 seconds</option>
+                <option value="10000" selected>Every 10 seconds</option>
+                <option value="30000">Every 30 seconds</option>
+                <option value="60000">Every 60 seconds</option>
+                <option value="0">Manual only</option>
+              </select>
+            </label>
+
+            <div class="settings-divider">INR Conversion &amp; Margins</div>
+
+            <div class="field-row">
+              <label class="field-group">
+                <span>Import Duty (%)</span>
+                <input type="number" id="setting-duty" step="0.1" min="0" max="30" value="6.0" />
+              </label>
+              <label class="field-group">
+                <span>GST Rate (%)</span>
+                <input type="number" id="setting-gst" step="0.1" min="0" max="28" value="3.0" />
+              </label>
+            </div>
+            <div class="field-row">
+              <label class="field-group">
+                <span>Gold Premium (₹/10g)</span>
+                <input type="number" id="setting-gold-premium" step="50" value="800" />
+              </label>
+              <label class="field-group">
+                <span>Silver Premium (₹/kg)</span>
+                <input type="number" id="setting-silver-premium" step="100" value="1500" />
+              </label>
+            </div>
+            <div class="field-row">
+              <label class="field-group">
+                <span>Gold Next Spread (₹)</span>
+                <input type="number" id="setting-gold-next" step="50" value="1480" />
+              </label>
+              <label class="field-group">
+                <span>Silver Next Spread (₹)</span>
+                <input type="number" id="setting-silver-next" step="100" value="2820" />
+              </label>
+            </div>
+
+            <div class="toggle-row">
+              <span>Simulate micro-tick pulse</span>
+              <label class="switch">
+                <input type="checkbox" id="setting-micro-ticks" />
+                <span class="slider"></span>
+              </label>
+            </div>
+
+            <div class="drawer-actions">
+              <button type="submit" class="gold-action-btn">Save &amp; Recalculate</button>
+              <button type="button" class="outline-btn" id="reset-settings-btn">Reset Defaults</button>
+            </div>
+          </form>
+
+          <p class="drawer-footnote">
+            Spot rates (XAU/USD, XAG/USD, USD/INR) are fetched live from free public APIs. MCX future &amp; retail INR quotes are calculated locally using the duty, premium, and GST parameters above.
+          </p>
+        </div>
+      </aside>
+
+      <!-- Sticky App Header -->
+      <header class="app-header">
+        <button type="button" class="menu-btn" id="open-drawer-btn" aria-label="Open menu and settings">
+          <span></span>
+          <span></span>
+          <span></span>
+        </button>
+
+        <div class="brand-lockup" aria-label="Brand Logo">
+          <!-- Bespoke SVG Monogram matching reference style -->
+          <svg class="brand-monogram" viewBox="0 0 64 56" width="52" height="46" aria-hidden="true">
+            <defs>
+              <linearGradient id="goldLogoGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                <stop offset="0%" stop-color="#d8b566" />
+                <stop offset="50%" stop-color="#b68934" />
+                <stop offset="100%" stop-color="#e3c882" />
+              </linearGradient>
+            </defs>
+            <!-- Diamond facet -->
+            <path d="M25 6 L39 6 L44 13 L32 23 L20 13 Z" fill="none" stroke="url(#goldLogoGrad)" stroke-width="1.8" stroke-linejoin="round" />
+            <path d="M20 13 L44 13 M25 6 L28 13 L32 23 M39 6 L36 13 L32 23" fill="none" stroke="url(#goldLogoGrad)" stroke-width="1.2" />
+            <!-- Swoosh arc -->
+            <path d="M10 38 C11 20, 26 12, 46 21" fill="none" stroke="url(#goldLogoGrad)" stroke-width="1.6" stroke-linecap="round" />
+            <!-- Monogram letters -->
+            <text x="32" y="48" text-anchor="middle" font-family="Cinzel, serif" font-size="23" font-weight="600" fill="url(#goldLogoGrad)" letter-spacing="-1">BK</text>
+          </svg>
+          <div class="brand-text">
+            <h1 class="brand-name" id="header-brand-name">RADHIKA</h1>
+            <span class="brand-sub" id="header-brand-sub">JEWELLERS</span>
+          </div>
+        </div>
+
+        <button type="button" class="live-badge-btn" id="header-refresh-btn" title="Tap to refresh rates" aria-label="Refresh live rates">
+          <span class="live-dot" id="header-live-dot"></span>
+          <span class="live-label" id="header-live-label">LIVE</span>
+        </button>
+      </header>
+
+      <!-- Top Gold Announcement Ticker -->
+      <div class="ticker-bar" aria-label="Announcements">
+        <div class="ticker-track">
+          <span>WE DO NOT SELL BULLION. RATES CUTS ONLY/- &nbsp;&nbsp;•&nbsp;&nbsp; GST EXTRA AS APPLICABLE &nbsp;&nbsp;•&nbsp;&nbsp; LIVE GOLD &amp; SILVER SPOT DATA (XAU / XAG / USD-INR) &nbsp;&nbsp;•&nbsp;&nbsp;</span>
+          <span>WE DO NOT SELL BULLION. RATES CUTS ONLY/- &nbsp;&nbsp;•&nbsp;&nbsp; GST EXTRA AS APPLICABLE &nbsp;&nbsp;•&nbsp;&nbsp; LIVE GOLD &amp; SILVER SPOT DATA (XAU / XAG / USD-INR) &nbsp;&nbsp;•&nbsp;&nbsp;</span>
+        </div>
+      </div>
+
+      <!-- Main Scrollable Content -->
+      <main class="app-content" id="app-content">
+        <!-- TAB 1: LIVERATE -->
+        <section class="tab-panel active" id="tab-liverate" aria-label="Live Rates">
+          <!-- Loading / Error Banner -->
+          <div class="status-banner" id="feed-error-banner" role="alert" hidden>
+            <span id="feed-error-text">Unable to reach live API. Showing last cached prices.</span>
+            <button type="button" id="banner-retry-btn">Retry</button>
+          </div>
+
+          <!-- PRODUCT | SELL -->
+          <div class="rate-section">
+            <div class="section-bar cols-product">
+              <span>PRODUCT</span>
+              <span class="col-center">SELL</span>
+            </div>
+            <div class="rate-list" id="product-primary-list">
+              <div class="rate-row cols-product">
+                <div class="rate-name">Gold 99.50</div>
+                <div class="rate-cell-center">
+                  <span class="price-pill pill-neutral" id="val-gold-9950" data-symbol="gold9950">—</span>
+                </div>
+              </div>
+              <div class="rate-row cols-product">
+                <div class="rate-name">Silver 99.99</div>
+                <div class="rate-cell-center">
+                  <span class="price-pill pill-neutral" id="val-silver-9999" data-symbol="silver9999">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- FUTURE | BID | ASK | H/L -->
+          <div class="rate-section">
+            <div class="section-bar cols-market">
+              <span>FUTURE</span>
+              <span class="col-center">BID</span>
+              <span class="col-center">ASK</span>
+              <span class="col-center">H/L</span>
+            </div>
+            <div class="rate-list">
+              <div class="rate-row cols-market">
+                <div class="rate-name">GOLD</div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="fut-gold-bid">—</span></div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="fut-gold-ask">—</span></div>
+                <div class="hl-cell">
+                  <span class="hl-high" id="fut-gold-high">—</span>
+                  <span class="hl-low" id="fut-gold-low">—</span>
+                </div>
+              </div>
+              <div class="rate-row cols-market">
+                <div class="rate-name">SILVER</div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="fut-silver-bid">—</span></div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="fut-silver-ask">—</span></div>
+                <div class="hl-cell">
+                  <span class="hl-high" id="fut-silver-high">—</span>
+                  <span class="hl-low" id="fut-silver-low">—</span>
+                </div>
+              </div>
+              <div class="rate-row cols-market">
+                <div class="rate-name">GOLD Next</div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="fut-gold-next-bid">—</span></div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="fut-gold-next-ask">—</span></div>
+                <div class="hl-cell">
+                  <span class="hl-high" id="fut-gold-next-high">—</span>
+                  <span class="hl-low" id="fut-gold-next-low">—</span>
+                </div>
+              </div>
+              <div class="rate-row cols-market">
+                <div class="rate-name">SILVER Next</div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="fut-silver-next-bid">—</span></div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="fut-silver-next-ask">—</span></div>
+                <div class="hl-cell">
+                  <span class="hl-high" id="fut-silver-next-high">—</span>
+                  <span class="hl-low" id="fut-silver-next-low">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- SPOT | BID | ASK | H/L -->
+          <div class="rate-section">
+            <div class="section-bar cols-market">
+              <span>SPOT</span>
+              <span class="col-center">BID</span>
+              <span class="col-center">ASK</span>
+              <span class="col-center">H/L</span>
+            </div>
+            <div class="rate-list">
+              <div class="rate-row cols-market">
+                <div class="rate-name">GOLD $</div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="spot-gold-bid">—</span></div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="spot-gold-ask">—</span></div>
+                <div class="hl-cell">
+                  <span class="hl-high" id="spot-gold-high">—</span>
+                  <span class="hl-low" id="spot-gold-low">—</span>
+                </div>
+              </div>
+              <div class="rate-row cols-market">
+                <div class="rate-name">SILVER $</div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="spot-silver-bid">—</span></div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="spot-silver-ask">—</span></div>
+                <div class="hl-cell">
+                  <span class="hl-high" id="spot-silver-high">—</span>
+                  <span class="hl-low" id="spot-silver-low">—</span>
+                </div>
+              </div>
+              <div class="rate-row cols-market">
+                <div class="rate-name">INR $</div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="spot-inr-bid">—</span></div>
+                <div class="rate-cell-center"><span class="price-pill pill-neutral" id="spot-inr-ask">—</span></div>
+                <div class="hl-cell">
+                  <span class="hl-high" id="spot-inr-high">—</span>
+                  <span class="hl-low" id="spot-inr-low">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- PRODUCT | SELL (WITH GST) -->
+          <div class="rate-section">
+            <div class="section-bar cols-product">
+              <span>PRODUCT</span>
+              <span class="col-center">SELL</span>
+            </div>
+            <div class="rate-list">
+              <div class="rate-row cols-product">
+                <div class="rate-name" id="label-gold-gst">Gold 99.99 With GST</div>
+                <div class="rate-cell-center">
+                  <span class="price-pill pill-neutral" id="val-gold-9999-gst">—</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Timestamp subtle row -->
+          <div class="rate-timestamp-bar">
+            <span id="last-sync-label">Fetching live XAU, XAG &amp; USD/INR...</span>
+            <span id="gold-silver-ratio">G/S Ratio: —</span>
+          </div>
+
+          <!-- Promotional Banner Carousel -->
+          <div class="promo-carousel-wrap">
+            <div class="promo-banner" id="promo-banner">
+              <img src="assets/promo-banner.jpg" alt="Gold coins wholesale bullion banner" class="promo-img" />
+              <div class="promo-overlay">
+                <p class="promo-eyebrow">GOLD JEWELLERY AVAILABLE</p>
+                <p class="promo-script" id="promo-script-line">Pure 99.99 Bullion</p>
+                <h2 class="promo-headline" id="promo-headline">UNBEATABLE</h2>
+                <span class="promo-ribbon" id="promo-ribbon">WHOLESALE RATES</span>
+              </div>
+              <a href="tel:+919800000000" class="floating-call-btn" id="floating-call-btn" aria-label="Call showroom">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
+                </svg>
+              </a>
+            </div>
+            <div class="carousel-dots" id="carousel-dots">
+              <button type="button" class="dot active" data-slide="0" aria-label="Slide 1"></button>
+              <button type="button" class="dot" data-slide="1" aria-label="Slide 2"></button>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 2: COIN RATES -->
+        <section class="tab-panel" id="tab-coins" aria-label="Coin Rates">
+          <div class="rate-section">
+            <div class="section-bar cols-coin">
+              <span>GOLD COINS (999.9)</span>
+              <span class="col-right">EX. GST</span>
+              <span class="col-right">WITH GST</span>
+            </div>
+            <div class="rate-list" id="gold-coins-list"></div>
+          </div>
+
+          <div class="rate-section">
+            <div class="section-bar cols-coin">
+              <span>SILVER COINS (999)</span>
+              <span class="col-right">EX. GST</span>
+              <span class="col-right">WITH GST</span>
+            </div>
+            <div class="rate-list" id="silver-coins-list"></div>
+          </div>
+          <p class="panel-note">Coin prices are dynamically computed from live Gold 99.99 &amp; Silver 99.99 rates plus standard minting finish.</p>
+        </section>
+
+        <!-- TAB 3: UPDATES & FEED INFO -->
+        <section class="tab-panel" id="tab-updates" aria-label="Market Updates">
+          <div class="rate-section">
+            <div class="section-bar">
+              <span>LIVE DATA SOURCES &amp; FORMULA</span>
+            </div>
+            <div class="info-card">
+              <div class="info-kv">
+                <span>Gold Spot (XAU/USD)</span>
+                <strong id="upd-xau-source">api.gold-api.com</strong>
+              </div>
+              <div class="info-kv">
+                <span>Silver Spot (XAG/USD)</span>
+                <strong id="upd-xag-source">api.gold-api.com</strong>
+              </div>
+              <div class="info-kv">
+                <span>USD / INR FX</span>
+                <strong id="upd-fx-source">open.er-api.com</strong>
+              </div>
+              <div class="info-kv">
+                <span>Duty + GST Applied</span>
+                <strong id="upd-tax-summary">6.0% Duty • 3.0% GST</strong>
+              </div>
+              <div class="info-kv">
+                <span>Active Gold/Silver Ratio</span>
+                <strong id="upd-gs-ratio">—</strong>
+              </div>
+            </div>
+          </div>
+
+          <div class="rate-section">
+            <div class="section-bar">
+              <span>SESSION RATE ACTIVITY</span>
+            </div>
+            <div class="activity-list" id="activity-list">
+              <div class="activity-empty">Waiting for live rate ticks...</div>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 4: BANK DETAILS -->
+        <section class="tab-panel" id="tab-bank" aria-label="Bank Details">
+          <div class="rate-section">
+            <div class="section-bar">
+              <span>RTGS / NEFT / IMPS DETAILS</span>
+            </div>
+            <div class="info-card bank-card">
+              <div class="bank-badge">PRIMARY BULLION ACCOUNT</div>
+              <div class="info-kv">
+                <span>Account Name</span>
+                <strong id="bank-acc-name">Radhika Jewellers Pvt. Ltd.</strong>
+              </div>
+              <div class="info-kv">
+                <span>Bank Name</span>
+                <strong>HDFC Bank Ltd.</strong>
+              </div>
+              <div class="info-kv">
+                <span>Account Number</span>
+                <strong class="mono-val">
+                  50200048192034
+                  <button type="button" class="copy-chip" data-copy="50200048192034">Copy</button>
+                </strong>
+              </div>
+              <div class="info-kv">
+                <span>IFSC Code</span>
+                <strong class="mono-val">
+                  HDFC0001248
+                  <button type="button" class="copy-chip" data-copy="HDFC0001248">Copy</button>
+                </strong>
+              </div>
+              <div class="info-kv">
+                <span>Branch</span>
+                <strong>Zaveri Bazaar, Mumbai</strong>
+              </div>
+              <div class="info-kv">
+                <span>UPI ID</span>
+                <strong class="mono-val">
+                  radhikabullion@hdfcbank
+                  <button type="button" class="copy-chip" data-copy="radhikabullion@hdfcbank">Copy</button>
+                </strong>
+              </div>
+            </div>
+          </div>
+          <p class="panel-note">Sample bank details template — update with your verified company account details before sharing with clients.</p>
+        </section>
+
+        <!-- TAB 5: CONTACT -->
+        <section class="tab-panel" id="tab-contact" aria-label="Contact Details">
+          <div class="rate-section">
+            <div class="section-bar">
+              <span>SHOWROOM &amp; BOOKING DESK</span>
+            </div>
+            <div class="info-card">
+              <h3 class="contact-title" id="contact-brand-title">Radhika Jewellers</h3>
+              <p class="contact-desc">Live gold &amp; silver rate desk. Mon – Sat, 10:30 AM to 8:30 PM IST.</p>
+              <div class="contact-actions">
+                <a href="tel:+919800000000" class="gold-action-btn center-link">Call Booking Desk</a>
+                <a href="mailto:desk@example.com" class="outline-btn center-link">Email Inquiry</a>
+              </div>
+              <div class="info-kv">
+                <span>Phone</span>
+                <strong>+91 98000 00000</strong>
+              </div>
+              <div class="info-kv">
+                <span>Address</span>
+                <strong>Bullion Plaza, Zaveri Bazaar, Mumbai</strong>
+              </div>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <!-- Bottom Disclaimer Ticker -->
+      <div class="ticker-bar ticker-bottom" aria-label="Disclaimer">
+        <div class="ticker-track ticker-slow">
+          <span>We do not guarantee their accuracy. Our gold &amp; silver price data is indicative and calculated from live international spot rates (XAU/USD, XAG/USD) and USD/INR. &nbsp;&nbsp;•&nbsp;&nbsp;</span>
+          <span>We do not guarantee their accuracy. Our gold &amp; silver price data is indicative and calculated from live international spot rates (XAU/USD, XAG/USD) and USD/INR. &nbsp;&nbsp;•&nbsp;&nbsp;</span>
+        </div>
+      </div>
+
+      <!-- Bottom 5-Tab Navigation Bar -->
+      <nav class="bottom-nav" aria-label="Main navigation">
+        <button type="button" class="nav-item active" data-tab="tab-liverate" id="nav-liverate">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 3v18h18"/><path d="M7 16v-4"/><path d="M12 16v-6"/><path d="M17 16v-8"/>
+            <path d="m7 10 5-3 5-3"/>
+          </svg>
+          <span>Liverate</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="tab-coins" id="nav-coins">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <ellipse cx="9" cy="7" rx="5" ry="2.2"/><path d="M4 7v4c0 1.2 2.2 2.2 5 2.2"/><path d="M4 11v4c0 1.2 2.2 2.2 5 2.2"/>
+            <circle cx="15.5" cy="14.5" r="4.8"/><path d="M14 12.8h3M14 14.3h3M14.3 14.3l2.2 2.6"/>
+          </svg>
+          <span>Coin Rates</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="tab-updates" id="nav-updates">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 7h8M8 11h8M8 15h4"/>
+          </svg>
+          <span>Updates</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="tab-bank" id="nav-bank">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 21h18M4 10h16M5 10v8M9.5 10v8M14.5 10v8M19 10v8M12 3l9 5H3l9-5z"/>
+          </svg>
+          <span>Bank Details</span>
+        </button>
+
+        <button type="button" class="nav-item" data-tab="tab-contact" id="nav-contact">
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="11" r="2.2"/><path d="M6.5 16c.6-1.5 1.7-2.2 2.5-2.2s1.9.7 2.5 2.2M14.5 10h3.5M14.5 14h3.5"/>
+          </svg>
+          <span>Contact</span>
+        </button>
+      </nav>
+    </div>
+  </div>
+
+  <!-- Toast notification -->
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <script src="app.js"></script>
+</body>
+</html>
